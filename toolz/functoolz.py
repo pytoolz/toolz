@@ -166,6 +166,26 @@ class InstanceProperty(property):
         return InstanceProperty, state
 
 
+_SIGSPEC_VALUE_ERROR = ValueError()
+_SIGSPEC_TYPE_ERROR = TypeError()
+
+
+def _make_partial(func, base_args, base_keywords, args, kwargs):
+    """Build a ``functools.partial`` merging existing and new arguments."""
+    if base_keywords:
+        if kwargs:
+            _kwargs = dict(base_keywords)
+            _kwargs.update(kwargs)
+            kwargs = _kwargs
+        else:
+            kwargs = base_keywords
+    if base_args:
+        args = base_args + args
+    if kwargs:
+        return partial(func, *args, **kwargs)
+    return partial(func, *args)
+
+
 class curry:
     """ Curry a callable function
 
@@ -201,22 +221,32 @@ class curry:
         if not callable(func):
             raise TypeError("Input must be callable")
 
+        sigspec = no_default
+        has_unknown_args = None
+        num_req_args = 0
+
         # curry- or functools.partial-like object?  Unpack and merge arguments
-        if (
+        if isinstance(func, curry) and hasattr(func, '_partial'):
+            p = func._partial
+            if func._sigspec is not no_default:
+                sigspec = func._sigspec
+                has_unknown_args = func._has_unknown_args
+                num_req_args = func._num_req_args
+            func = p.func
+            self._partial = _make_partial(
+                func, p.args, p.keywords, args, kwargs
+            )
+        elif (
             hasattr(func, 'func')
             and hasattr(func, 'args')
             and hasattr(func, 'keywords')
             and isinstance(func.args, tuple)
         ):
-            _kwargs = {}
-            if func.keywords:
-                _kwargs.update(func.keywords)
-            _kwargs.update(kwargs)
-            kwargs = _kwargs
-            args = func.args + args
+            self._partial = _make_partial(
+                func.func, func.args, func.keywords, args, kwargs
+            )
             func = func.func
-
-        if kwargs:
+        elif kwargs:
             self._partial = partial(func, *args, **kwargs)
         else:
             self._partial = partial(func, *args)
@@ -225,8 +255,9 @@ class curry:
         self.__name__ = getattr(func, '__name__', '<curry>')
         self.__module__ = getattr(func, '__module__', None)
         self.__qualname__ = getattr(func, '__qualname__', None)
-        self._sigspec = None
-        self._has_unknown_args = None
+        self._sigspec = sigspec
+        self._has_unknown_args = has_unknown_args
+        self._num_req_args = num_req_args
 
     @instanceproperty
     def func(self):
@@ -309,15 +340,32 @@ class curry:
             raise
 
     def _should_curry(self, args, kwargs, exc=None):
-        func = self.func
-        args = self.args + args
-        if self.keywords:
-            kwargs = dict(self.keywords, **kwargs)
-        if self._sigspec is None:
-            sigspec = self._sigspec = _sigs.signature_or_spec(func)
-            self._has_unknown_args = has_varargs(func, sigspec) is not False
-        else:
-            sigspec = self._sigspec
+        p = self._partial
+        func = p.func
+        args = p.args + args
+        if p.keywords:
+            kwargs = dict(p.keywords, **kwargs)
+        sigspec = self._sigspec
+        if sigspec is no_default:
+            try:
+                sigspec = inspect.signature(func)
+            except ValueError:
+                sigspec = _SIGSPEC_VALUE_ERROR
+            except TypeError:
+                sigspec = _SIGSPEC_TYPE_ERROR
+            has_unknown_args = has_varargs(func, sigspec) is not False
+            n_req = num_required_args(func, sigspec)
+            num_req_args = (
+                n_req
+                if isinstance(n_req, int) and not isinstance(n_req, bool)
+                else 0
+            )
+            self._has_unknown_args = has_unknown_args
+            self._num_req_args = num_req_args
+            self._sigspec = sigspec
+
+        if not kwargs and len(args) < self._num_req_args:
+            return True
 
         if is_partial_args(func, args, kwargs, sigspec) is False:
             # Nothing can make the call valid
@@ -335,6 +383,20 @@ class curry:
             return False
 
     def bind(self, *args, **kwargs):
+        if type(self) is curry:
+            obj = object.__new__(curry)
+            p = self._partial
+            obj._partial = _make_partial(
+                p.func, p.args, p.keywords, args, kwargs
+            )
+            obj.__doc__ = self.__doc__
+            obj.__name__ = self.__name__
+            obj.__module__ = self.__module__
+            obj.__qualname__ = self.__qualname__
+            obj._sigspec = self._sigspec
+            obj._has_unknown_args = self._has_unknown_args
+            obj._num_req_args = self._num_req_args
+            return obj
         return type(self)(self, *args, **kwargs)
 
     def call(self, *args, **kwargs):
@@ -369,8 +431,12 @@ class curry:
                 func = f'{modname}:{qualname}'
 
         # functools.partial objects can't be pickled
-        userdict = tuple((k, v) for k, v in self.__dict__.items()
-                         if k not in ('_partial', '_sigspec'))
+        userdict = tuple(
+            (k, v) for k, v in self.__dict__.items()
+            if k not in (
+                '_partial', '_sigspec', '_has_unknown_args', '_num_req_args',
+            )
+        )
         state = (type(self), func, self.args, self.keywords, userdict,
                  is_decorated)
         return _restore_curry, state

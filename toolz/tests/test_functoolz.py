@@ -503,6 +503,60 @@ def test_curry_bad_types():
     assert raises(TypeError, lambda: curry(1))
 
 
+def test_curry_caches_signature_introspection():
+    import gc
+    import pickle
+    import weakref
+    from unittest.mock import patch
+
+    class Payload:
+        pass
+
+    def add3(x, y, z):
+        return x + y + z
+
+    c_map = curry(map)
+    c_filter = curry(filter)
+    c_add = curry(add3)
+    c_partial = curry(partial(add3, 1))
+
+    # Warm up first call and verify cached _sigspec does not retain frames.
+    payload = Payload()
+    payload_ref = weakref.ref(payload)
+    assert list(c_map(lambda x, _p=payload: str(x))([1, 2])) == ['1', '2']
+    del payload
+    gc.collect()
+    assert payload_ref() is None
+
+    assert list(c_filter(bool)([0, 1, 2])) == [1, 2]
+    assert c_add(1)(2)(3) == 6
+    assert c_partial(2)(3) == 6
+
+    with patch('inspect.signature', wraps=inspect.signature) as mock_sig:
+        with patch.object(
+            toolz.functoolz,
+            'is_partial_args',
+            wraps=toolz.functoolz.is_partial_args,
+        ) as mock_partial:
+            with patch.object(
+                toolz.functoolz,
+                'is_valid_args',
+                wraps=toolz.functoolz.is_valid_args,
+            ) as mock_valid:
+                for _ in range(10):
+                    assert list(c_map(str)([1, 2])) == ['1', '2']
+                    assert list(c_filter(bool)([0, 1, 2])) == [1, 2]
+                    assert c_add(1)(2)(3) == 6
+                    assert c_partial(2)(3) == 6
+
+                assert mock_sig.call_count == 0
+                assert mock_partial.call_count == 0
+                assert mock_valid.call_count == 0
+
+    restored_map = pickle.loads(pickle.dumps(c_map(str)))
+    assert list(restored_map([1, 2])) == ['1', '2']
+
+
 def test_curry_subclassable():
     class mycurry(curry):
         pass
