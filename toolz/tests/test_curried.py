@@ -1,3 +1,4 @@
+import sys
 import toolz
 import toolz.curried
 from toolz.curried import (take, first, second, sorted, merge_with, reduce,
@@ -35,6 +36,8 @@ def test_sorted():
 
 def test_reduce():
     assert reduce(add)((1, 2, 3)) == 6
+    if sys.version_info >= (3, 14):
+        assert reduce(add, initial=10)((1, 2, 3)) == 16
 
 
 def test_module_name():

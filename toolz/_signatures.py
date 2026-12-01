@@ -16,6 +16,7 @@ import functools
 import inspect
 import itertools
 import operator
+import sys
 from importlib import import_module
 
 from .functoolz import (is_partial_args, is_arity, has_varargs,
@@ -276,6 +277,10 @@ module_info[functools] = dict(
         lambda function, sequence: None,
         lambda function, sequence, initial: None],
 )
+
+if sys.version_info >= (3, 14):
+    module_info[functools]['reduce'] = [
+        lambda function, iterable, /, initial=None: None]
 
 module_info[itertools] = dict(
     accumulate=[
