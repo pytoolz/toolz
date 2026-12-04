@@ -7,6 +7,7 @@ from .dicttoolz import *
 from .recipes import *
 
 from functools import partial, reduce
+from itertools import takewhile
 
 sorted = sorted
 
