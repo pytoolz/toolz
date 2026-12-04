@@ -11,6 +11,12 @@ def test_take():
     assert list(take(2)([1, 2, 3])) == [1, 2]
 
 
+def test_takewhile():
+    positive = toolz.curried.takewhile(lambda x: x > 0)
+    assert list(positive([1, 2, 0, 3])) == [1, 2]
+    assert list(toolz.curried.takewhile(bool, [0, 1])) == []
+
+
 def test_first():
     assert first is toolz.itertoolz.first
 
