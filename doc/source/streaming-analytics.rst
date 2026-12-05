@@ -263,6 +263,7 @@ residences.
 
 .. code::
 
+   >>> from toolz import first, join, second, unique
    >>> friends = [('Alice', 'Edith'),
    ...            ('Alice', 'Zhao'),
    ...            ('Edith', 'Alice'),
