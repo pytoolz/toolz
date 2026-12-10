@@ -1,3 +1,5 @@
+from collections import OrderedDict
+
 from collections import defaultdict as _defaultdict
 from collections.abc import Mapping
 import os
@@ -285,6 +287,22 @@ def test_empty_key_path_raises_indexerror():
     assert raises(IndexError, lambda: update_in(d, [], inc))
     assert raises(IndexError, lambda: assoc_in(d, [], 0))
     assert raises(IndexError, lambda: update_in(d, iter(()), str))
+
+    calls = []
+
+    def update(value):
+        calls.append("update")
+        return value + 1
+
+    def factory():
+        calls.append("factory")
+        return OrderedDict()
+
+    assert raises(IndexError, lambda: update_in(d, [], update, factory=factory))
+    assert calls == []
+    assert update_in(d, ["a"], update, factory=factory) == OrderedDict([("a", 2)])
+    assert "update" in calls
+    assert "factory" in calls
     assert d == {"a": 1}
     # list(map(...)) would otherwise stop at the empty path and drop the rest.
     assert raises(
