@@ -16,9 +16,11 @@ import functools
 import inspect
 import itertools
 import operator
+import sys
 from importlib import import_module
+from types import MethodType
 
-from .functoolz import (is_partial_args, is_arity, has_varargs,
+from .functoolz import (Compose, is_partial_args, is_arity, has_varargs,
                         has_keywords, num_required_args)
 
 import builtins
@@ -671,6 +673,55 @@ def create_signature_registry(module_info=module_info, signatures=signatures):
                 signatures[getattr(module, name)] = new_sigs
 
 
+_no_attr = object()
+_compose_signature = inspect.getattr_static(Compose, '__signature__')
+
+
+def _unwrap_for_signatures(func):
+    """ Unwrap ``Compose`` and ``__wrapped__`` chains for registry lookup.
+
+    Stops at classes, bound methods (which bind ``self``), and objects
+    defining a custom ``__signature__`` (other than ``Compose``'s own
+    signature property, whose parameters always match ``func.first``).
+    """
+    seen = {id(func): func}
+    limit = sys.getrecursionlimit()
+    while True:
+        if isinstance(func, (type, MethodType)):
+            return func
+        sig_attr = inspect.getattr_static(func, '__signature__', _no_attr)
+        if isinstance(func, Compose) and sig_attr is _compose_signature:
+            nxt = func.first
+        elif sig_attr is _no_attr:
+            try:
+                nxt = func.__wrapped__
+            except (AttributeError, ValueError):
+                return func
+        else:
+            return func
+        id_nxt = id(nxt)
+        if id_nxt in seen or len(seen) >= limit:
+            return None
+        seen[id_nxt] = nxt
+        func = nxt
+
+
+def _get_signatures(func):
+    try:
+        sigs = signatures.get(func)
+    except TypeError:
+        sigs = None
+    if sigs is not None:
+        return sigs
+    unwrapped = _unwrap_for_signatures(func)
+    if unwrapped is func or unwrapped is None:
+        return None
+    try:
+        return signatures.get(unwrapped)
+    except TypeError:
+        return None
+
+
 def check_valid(sig, args, kwargs):
     """ Like ``is_valid_args`` for the given signature spec"""
     num_pos_only, func, keyword_exclude, sigspec = sig
@@ -689,9 +740,9 @@ def check_valid(sig, args, kwargs):
 
 def _is_valid_args(func, args, kwargs):
     """ Like ``is_valid_args`` for builtins in our ``signatures`` registry"""
-    if func not in signatures:
+    sigs = _get_signatures(func)
+    if sigs is None:
         return None
-    sigs = signatures[func]
     return any(check_valid(sig, args, kwargs) for sig in sigs)
 
 
@@ -710,9 +761,9 @@ def check_partial(sig, args, kwargs):
 
 def _is_partial_args(func, args, kwargs):
     """ Like ``is_partial_args`` for builtins in our ``signatures`` registry"""
-    if func not in signatures:
+    sigs = _get_signatures(func)
+    if sigs is None:
         return None
-    sigs = signatures[func]
     return any(check_partial(sig, args, kwargs) for sig in sigs)
 
 
@@ -724,9 +775,9 @@ def check_arity(n, sig):
 
 
 def _is_arity(n, func):
-    if func not in signatures:
+    sigs = _get_signatures(func)
+    if sigs is None:
         return None
-    sigs = signatures[func]
     checks = [check_arity(n, sig) for sig in sigs]
     if all(checks):
         return True
@@ -741,9 +792,9 @@ def check_varargs(sig):
 
 
 def _has_varargs(func):
-    if func not in signatures:
+    sigs = _get_signatures(func)
+    if sigs is None:
         return None
-    sigs = signatures[func]
     checks = [check_varargs(sig) for sig in sigs]
     if all(checks):
         return True
@@ -760,9 +811,9 @@ def check_keywords(sig):
 
 
 def _has_keywords(func):
-    if func not in signatures:
+    sigs = _get_signatures(func)
+    if sigs is None:
         return None
-    sigs = signatures[func]
     checks = [check_keywords(sig) for sig in sigs]
     if all(checks):
         return True
@@ -777,9 +828,9 @@ def check_required_args(sig):
 
 
 def _num_required_args(func):
-    if func not in signatures:
+    sigs = _get_signatures(func)
+    if sigs is None:
         return None
-    sigs = signatures[func]
     vals = [check_required_args(sig) for sig in sigs]
     val = vals[0]
     if all(x == val for x in vals):
