@@ -941,7 +941,7 @@ if PYPY:  # pragma: no cover
 
     def _check_sigspec(sigspec, func, builtin_func, *builtin_args):
         # PyPy may lie, so use our registry for builtins instead
-        if func in _sigs.signatures:
+        if _sigs._get_signatures(func) is not None:
             val = builtin_func(*builtin_args)
             return None, val
         return _check_sigspec_orig(sigspec, func, builtin_func, *builtin_args)

@@ -4,8 +4,10 @@ import itertools
 import operator
 import sys
 import toolz
-from toolz.functoolz import (curry, is_valid_args, is_partial_args, is_arity,
-                             num_required_args, has_varargs, has_keywords)
+from toolz.functoolz import (Compose, compose, compose_left, curry,
+                             instanceproperty, is_valid_args, is_partial_args,
+                             is_arity, memoize, num_required_args,
+                             has_varargs, has_keywords)
 from toolz._signatures import builtins
 import toolz._signatures as _sigs
 from toolz.utils import raises
@@ -502,3 +504,149 @@ def test_inspect_wrapped_property():
         _sigs.signatures[Wrapped] = (_sigs.expand_sig((0, lambda func: None)),)
 
     assert num_required_args(Wrapped) == 1
+
+
+def test_introspect_composed_and_wrapped_builtins():
+    def to_list(x):
+        return list(x)
+
+    # Composed builtins without inspect.signature() fall back to the registry.
+    for composed in (compose(to_list, map), compose(list, map)):
+        assert num_required_args(composed) == 2
+        assert has_varargs(composed) is True
+        assert has_keywords(composed) == (sys.version_info >= (3, 14))
+        assert is_arity(2, composed) is False
+        assert is_valid_args(composed, (abs,), {}) is False
+        assert is_valid_args(composed, (abs, [1]), {}) is True
+        assert is_partial_args(composed, (abs,), {}) is True
+        assert is_partial_args(composed, (), {'bad_kwarg': 1}) is False
+
+    for composed in (
+        compose(to_list, filter),
+        compose(list, filter),
+        compose(to_list, compose(to_list, filter)),
+        compose_left(filter, to_list),
+    ):
+        assert num_required_args(composed) == 2
+        assert has_varargs(composed) is False
+        assert has_keywords(composed) is False
+        assert is_arity(2, composed) is True
+        assert is_valid_args(composed, (bool, [1]), {}) is True
+        assert is_valid_args(composed, (bool,), {}) is False
+        assert is_partial_args(composed, (bool,), {}) is True
+        assert is_partial_args(composed, (bool, [1], [2]), {}) is False
+
+    assert has_keywords(compose(to_list, int)) is True
+    assert has_keywords(compose(to_list, max)) is True
+
+    # Currying a composed builtin should propagate genuine TypeErrors and
+    # reject invalid arguments instead of silently currying forever.
+    curried_filter = curry(compose(to_list, filter))
+    assert curried_filter(bool)([0, 1, 2]) == [1, 2]
+    assert raises(TypeError, lambda: curried_filter(bool, 123))
+    assert raises(TypeError, lambda: curried_filter(bad_kwarg=1))
+    assert raises(TypeError, lambda: curried_filter(bool, [1], [2]))
+
+    # memoize(), functools.wraps(), and custom __wrapped__ wrappers unwrap too.
+    for wrapped in (
+        memoize(filter),
+        compose(to_list, memoize(filter)),
+        memoize(compose(to_list, filter)),
+        functools.wraps(filter)(lambda *a, **kw: filter(*a, **kw)),
+    ):
+        assert num_required_args(wrapped) == 2
+        assert has_keywords(wrapped) is False
+        assert is_arity(2, wrapped) is True
+
+    class Wrapped:
+        def __init__(self, func):
+            self.func = func
+
+        def __call__(self, *args, **kwargs):
+            return self.func(*args, **kwargs)
+
+        @property
+        def __wrapped__(self):
+            return self.func
+
+    assert num_required_args(Wrapped(filter)) == 2
+
+
+def test_introspect_wrapped_builtins_edge_cases():
+    def to_list(x):
+        return list(x)
+
+    # Bound methods of Compose bind `self`, so unwrapping must not drop `self`.
+    class Holder:
+        method = compose(to_list, filter)
+
+    assert num_required_args(Holder.method) == 2
+    assert num_required_args(Holder().method) is None
+
+    # A custom __signature__ on a wrapper or Compose subclass must not be
+    # bypassed by unwrapping __wrapped__.
+    class CustomSigWrapper:
+        def __init__(self, func):
+            self.__wrapped__ = func
+
+        def __call__(self, *args, **kwargs):
+            return self.__wrapped__(*args, **kwargs)
+
+        @property
+        def __signature__(self):
+            raise ValueError('custom signature unavailable')
+
+    assert num_required_args(CustomSigWrapper(filter)) is None
+
+    class SubCompose(Compose):
+        @instanceproperty
+        def __signature__(self):
+            raise ValueError('subcompose signature unavailable')
+
+    assert num_required_args(SubCompose((to_list, filter))) is None
+
+    # Wrapper cycles and failing __wrapped__ properties must not crash.
+    def cycle_a(*args, **kwargs):
+        pass
+
+    def cycle_b(*args, **kwargs):
+        pass
+
+    cycle_a.__wrapped__ = cycle_b
+    cycle_b.__wrapped__ = cycle_a
+    assert num_required_args(cycle_a) is None
+
+    class BadWrapped:
+        def __call__(self, *args, **kwargs):
+            pass
+
+        @property
+        def __wrapped__(self):
+            raise ValueError('broken wrapped')
+
+    assert num_required_args(BadWrapped()) is None
+
+    # Unhashable callables must not raise TypeError during registry lookup.
+    class UnhashableNoSig:
+        __hash__ = None
+
+        def __call__(self, x):
+            return x
+
+        @property
+        def __signature__(self):
+            raise ValueError('no sig')
+
+    class UnhashableWrapper:
+        __hash__ = None
+
+        def __init__(self, func):
+            self.__wrapped__ = func
+
+        def __call__(self, *args, **kwargs):
+            return self.__wrapped__(*args, **kwargs)
+
+    assert num_required_args(UnhashableNoSig()) is None
+    assert num_required_args(UnhashableWrapper(UnhashableNoSig())) is None
+    assert num_required_args(UnhashableWrapper(filter)) == 2
+    assert num_required_args(compose(to_list, UnhashableWrapper(filter))) == 2
