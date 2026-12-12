@@ -663,6 +663,15 @@ def compose(*funcs):
     >>> compose(str, inc)(3)
     '4'
 
+    When you assign a composition to a class attribute, accessing it through
+    an instance binds it like a method.  Use ``staticmethod`` if the rightmost
+    function should receive only the arguments you pass:
+
+    >>> class Text:
+    ...     count_words = staticmethod(compose(len, str.split))
+    >>> Text().count_words('a simple example')
+    3
+
     See Also:
         compose_left
         pipe
