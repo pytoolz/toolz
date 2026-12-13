@@ -397,6 +397,11 @@ def test_pluck():
 
     assert raises(IndexError, lambda: list(pluck(1, [[0]])))
     assert raises(KeyError, lambda: list(pluck('name', [{'id': 1}])))
+    # A default covers a wrong kind of index as well, the way it does in get().
+    assert list(pluck('a', [[1, 2]], None)) == [None]
+    assert list(pluck('a', [[1, 2], {'a': 3}], None)) == [None, 3]
+    assert list(pluck(['a'], [[1, 2]], None)) == [(None,)]
+    assert raises(TypeError, lambda: list(pluck('a', [[1, 2]])))
 
     assert list(pluck(0, [[0, 1], [2, 3], [4, 5]], no_default2)) == [0, 2, 4]
     assert raises(IndexError, lambda: list(pluck(1, [[0]], no_default2)))
