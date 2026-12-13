@@ -47,7 +47,13 @@ def should_curry(func):
     nargs = toolz.functoolz.num_required_args(func)
     if nargs is None or nargs > 1:
         return True
-    return nargs == 1 and toolz.functoolz.has_keywords(func)
+    return nargs == 1 and (
+        toolz.functoolz.has_keywords(func)
+        or (
+            not toolz.functoolz.has_varargs(func)
+            and not toolz.functoolz.is_arity(1, func)
+        )
+    )
 
 
 def test_curried_operator():

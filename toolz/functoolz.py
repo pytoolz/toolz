@@ -257,7 +257,7 @@ class curry:
             elif kind == param.VAR_POSITIONAL:
                 if kwonly:
                     continue
-            elif param.name in keywords:
+            elif param.name in keywords and kind != param.POSITIONAL_ONLY:
                 default = keywords[param.name]
                 kind = param.KEYWORD_ONLY
                 kwonly = True
@@ -449,7 +449,11 @@ def memoize(func, cache=None, key=None):
                     frozenset(kwargs.items()) if kwargs else None,
                 )
         else:
+            kw_tag = object()
+
             def key(args, kwargs):
+                if kwargs:
+                    return (kw_tag, args, frozenset(kwargs.items()))
                 return args
 
     def memof(*args, **kwargs):
@@ -977,9 +981,41 @@ def has_keywords(func, sigspec=None):
     sigspec, rv = _check_sigspec(sigspec, func, _sigs._has_keywords, func)
     if sigspec is None:
         return rv
-    return any(p.default is not p.empty
+    return any((p.default is not p.empty and p.kind != p.POSITIONAL_ONLY)
                or p.kind in (p.KEYWORD_ONLY, p.VAR_KEYWORD)
                for p in sigspec.parameters.values())
+
+
+def _unpack_kwargs(**kwargs):
+    return kwargs
+
+
+def _check_sig_args(sigspec, args, kwargs, partial=False):
+    bind = sigspec.bind_partial if partial else sigspec.bind
+    try:
+        if type(kwargs) is dict and not kwargs:
+            bind(*args)
+            return True
+        kw = _unpack_kwargs(**kwargs)
+        if kw:
+            params = sigspec.parameters.values()
+            pos_only_names = set()
+            for p in params:
+                if p.kind != p.POSITIONAL_ONLY:
+                    break
+                pos_only_names.add(p.name)
+            if pos_only_names:
+                if any(p.kind == p.VAR_KEYWORD for p in params):
+                    kw = {
+                        k: v for k, v in kw.items()
+                        if k not in pos_only_names
+                    }
+                elif any(k in pos_only_names for k in kw):
+                    return False
+        bind(*args, **kw)
+    except TypeError:
+        return False
+    return True
 
 
 def is_valid_args(func, args, kwargs, sigspec=None):
@@ -987,11 +1023,7 @@ def is_valid_args(func, args, kwargs, sigspec=None):
                                  func, args, kwargs)
     if sigspec is None:
         return rv
-    try:
-        sigspec.bind(*args, **kwargs)
-    except TypeError:
-        return False
-    return True
+    return _check_sig_args(sigspec, args, kwargs, partial=False)
 
 
 def is_partial_args(func, args, kwargs, sigspec=None):
@@ -999,11 +1031,7 @@ def is_partial_args(func, args, kwargs, sigspec=None):
                                  func, args, kwargs)
     if sigspec is None:
         return rv
-    try:
-        sigspec.bind_partial(*args, **kwargs)
-    except TypeError:
-        return False
-    return True
+    return _check_sig_args(sigspec, args, kwargs, partial=True)
 
 
 def is_arity(n, func, sigspec=None):
@@ -1024,20 +1052,10 @@ def is_arity(n, func, sigspec=None):
     sigspec, rv = _check_sigspec(sigspec, func, _sigs._is_arity, n, func)
     if sigspec is None:
         return rv
-    num = num_required_args(func, sigspec)
-    if num is not None:
-        num = num == n
-        if not num:
-            return False
-    varargs = has_varargs(func, sigspec)
-    if varargs:
-        return False
-    keywords = has_keywords(func, sigspec)
-    if keywords:
-        return False
-    if num is None or varargs is None or keywords is None:  # pragma: no cover
-        return None
-    return True
+    return (
+        len(sigspec.parameters) == n
+        and num_required_args(func, sigspec) == n
+    )
 
 
 num_required_args.__doc__ = """ \
