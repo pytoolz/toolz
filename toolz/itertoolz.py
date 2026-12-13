@@ -411,6 +411,17 @@ def _get(ind, seq, default):
         return default
 
 
+def _get_or_default(ind, seq, default):
+    """``_get`` for ``pluck``: a wrong kind of index counts as missing."""
+    try:
+        return _get(ind, seq, default)
+    except TypeError:
+        # ``ind`` does not fit ``seq`` at all, e.g. a string index into a
+        # list. get() already returns the default for that, and pluck() is
+        # documented as mapping get() over the sequence.
+        return default
+
+
 def get(ind, seq, default=no_default):
     """ Get element in a sequence or dict
 
@@ -796,9 +807,9 @@ def pluck(ind, seqs, default=no_default):
         get = getter(ind)
         return map(get, seqs)
     elif isinstance(ind, list):
-        return (tuple(_get(item, seq, default) for item in ind)
+        return (tuple(_get_or_default(item, seq, default) for item in ind)
                 for seq in seqs)
-    return (_get(ind, seq, default) for seq in seqs)
+    return (_get_or_default(ind, seq, default) for seq in seqs)
 
 
 def getter(index):
