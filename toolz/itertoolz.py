@@ -672,6 +672,8 @@ def sliding_window(n, seq):
     >>> list(map(mean, sliding_window(2, [1, 2, 3, 4])))
     [1.5, 2.5, 3.5]
     """
+    if n < 1:
+        raise ValueError('n must be at least 1')
     return zip(*(collections.deque(itertools.islice(it, i), 0) or it
                for i, it in enumerate(itertools.tee(seq, n))))
 
@@ -697,6 +699,8 @@ def partition(n, seq, pad=no_pad):
     See Also:
         partition_all
     """
+    if n < 1:
+        raise ValueError('n must be at least 1')
     args = [iter(seq)] * n
     if pad is no_pad:
         return zip(*args)
@@ -718,6 +722,8 @@ def partition_all(n, seq):
     See Also:
         partition
     """
+    if n < 1:
+        raise ValueError('n must be at least 1')
     args = [iter(seq)] * n
     it = zip_longest(*args, fillvalue=no_pad)
     try:
