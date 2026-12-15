@@ -53,7 +53,10 @@ jobs:
   upload-to-test-pypi:
     needs: build-artifacts
     runs-on: ubuntu-latest
-    if: github.repository == 'pytoolz/toolz' && (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' && github.event.inputs.upload_dest == 'Test PyPI')
+    if: >-
+      github.repository == 'pytoolz/toolz' &&
+      ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) ||
+       (github.event_name == 'workflow_dispatch' && github.event.inputs.upload_dest == 'Test PyPI'))
 
     environment:
       name: test-pypi
