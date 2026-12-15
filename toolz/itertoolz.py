@@ -822,8 +822,8 @@ def join(leftkey, leftseq, rightkey, rightseq,
     and placed into memory.  The RIGHT sequence is evaluated lazily and so can
     be arbitrarily large.
 
-    (Note: If right_default is defined, then unique keys of rightseq
-        will also be stored in memory.)
+    If right_default is defined, only right-side keys that match the left
+    sequence are stored to track which left-side items have no match.
 
     >>> friends = [('Alice', 'Edith'),
     ...            ('Alice', 'Zhao'),
@@ -905,16 +905,16 @@ def join(leftkey, leftseq, rightkey, rightseq,
             # Left Join
             for item in rightseq:
                 key = rightkey(item)
-                seen(key)
                 if key in d:
+                    seen(key)
                     for left_match in d[key]:
                         yield (left_match, item)
         else:
             # Full Join
             for item in rightseq:
                 key = rightkey(item)
-                seen(key)
                 if key in d:
+                    seen(key)
                     for left_match in d[key]:
                         yield (left_match, item)
                 else:

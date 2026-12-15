@@ -1,4 +1,8 @@
+import gc
 import itertools
+import weakref
+from collections import deque
+import pytest
 from itertools import starmap
 from toolz.utils import raises
 from functools import partial
@@ -495,6 +499,41 @@ def test_outer_join():
     expected = {(2, 2), (1, None), (None, 3)}
 
     assert result == expected
+
+
+@pytest.mark.parametrize('defaults', [{}, {'left_default': None}])
+def test_outer_join_releases_unmatched_right_keys(defaults):
+    class Key:
+        pass
+
+    live_keys = weakref.WeakSet()
+
+    def rightseq():
+        for _ in range(100):
+            key = Key()
+            live_keys.add(key)
+            yield key
+        gc.collect()
+        # Only the current items may remain, not the whole right sequence.
+        assert len(live_keys) <= 5
+
+    deque(join(identity, [Key()], identity, rightseq(),
+               right_default=None, **defaults), maxlen=0)
+
+
+@pytest.mark.parametrize('defaults', [{}, {'left_default': None}])
+def test_outer_join_repeated_matches_and_unmatched_keys(defaults):
+    left = [(1, 'one'), (1, 'uno'), (2, 'two'), (3, 'three')]
+    right = [(0, 'a'), (1, 'b'), (4, 'c'), (1, 'd')]
+    expected = [((1, 'one'), (1, 'b')), ((1, 'uno'), (1, 'b')),
+                ((1, 'one'), (1, 'd')), ((1, 'uno'), (1, 'd')),
+                ((2, 'two'), None), ((3, 'three'), None)]
+    if defaults:
+        expected.insert(0, (None, (0, 'a')))
+        expected.insert(3, (None, (4, 'c')))
+
+    assert list(join(0, left, 0, iter(right),
+                     right_default=None, **defaults)) == expected
 
 
 def test_diff():
