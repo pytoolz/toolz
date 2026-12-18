@@ -356,7 +356,15 @@ def take_nth(n, seq):
 
     >>> list(take_nth(2, [10, 20, 30, 40, 50]))
     [10, 30, 50]
+
+    ``n`` must be a positive integer: a bool is rejected even though it is an
+    int subclass, and the error names this function instead of leaking
+    itertools' wording (#678).
     """
+    if not isinstance(n, int) or isinstance(n, bool):
+        raise TypeError(f"take_nth() step must be an int, got {type(n).__name__}")
+    if n <= 0:
+        raise ValueError(f"take_nth() step must be a positive integer, got {n}")
     return itertools.islice(seq, 0, None, n)
 
 
