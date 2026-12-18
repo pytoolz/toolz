@@ -1,4 +1,5 @@
 import itertools
+from collections import deque
 from itertools import starmap
 from toolz.utils import raises
 from functools import partial
@@ -359,6 +360,12 @@ def test_partition_all():
     assert list(partition_all(4, [obj]*7)) == result
     assert list(partition_all(4, iter([obj]*7))) == result
 
+    class UnsizedIterable:
+        def __iter__(self):
+            return iter([obj]*7)
+
+    assert list(partition_all(4, UnsizedIterable())) == result
+
     # Test invalid __len__: https://github.com/pytoolz/toolz/issues/602
     class ListWithBadLength(list):
         def __init__(self, contents, off_by=1):
@@ -372,6 +379,23 @@ def test_partition_all():
     assert raises(LookupError, lambda: list(partition_all(5, too_long_list)))
     too_short_list = ListWithBadLength([1, 2], off_by=-1)
     assert raises(LookupError, lambda: list(partition_all(5, too_short_list)))
+
+
+def test_partition_all_with_remaining_length():
+    class QueueIterator(deque):
+        def __iter__(self):
+            return self
+
+        def __next__(self):
+            if not self:
+                raise StopIteration
+            return self.popleft()
+
+    rows = QueueIterator(range(5))
+    assert list(partition_all(2, rows)) == [(0, 1), (2, 3), (4,)]
+    assert list(partition_all(3, QueueIterator(range(2)))) == [(0, 1)]
+    data = (0, 1, '__no__pad__', 3)
+    assert list(partition_all(5, QueueIterator(data))) == [data]
 
 
 def test_count():

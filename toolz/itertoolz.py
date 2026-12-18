@@ -718,8 +718,10 @@ def partition_all(n, seq):
     See Also:
         partition
     """
-    args = [iter(seq)] * n
-    it = zip_longest(*args, fillvalue=no_pad)
+    iterator = iter(seq)
+    args = [iterator] * n
+    pad = object()
+    it = zip_longest(*args, fillvalue=pad)
     try:
         prev = next(it)
     except StopIteration:
@@ -727,25 +729,27 @@ def partition_all(n, seq):
     for item in it:
         yield prev
         prev = item
-    if prev[-1] is no_pad:
+    if prev[-1] is pad:
+        # An iterator may report its remaining length, now zero.
         try:
-            # If seq defines __len__, then
-            # we can quickly calculate where no_pad starts
-            end = len(seq) % n
-            if prev[end - 1] is no_pad or prev[end] is not no_pad:
+            end = None if iterator is seq else len(seq) % n
+        except TypeError:
+            end = None
+        if end is not None:
+            if prev[end - 1] is pad or prev[end] is not pad:
                 raise LookupError(
                     'The sequence passed to `parition_all` has invalid length'
                 )
             yield prev[:end]
-        except TypeError:
-            # Get first index of no_pad without using .index()
+        else:
+            # Get first index of pad without using .index()
             # https://github.com/pytoolz/toolz/issues/387
             # Binary search from CPython's bisect module,
             # modified for identity testing.
             lo, hi = 0, n
             while lo < hi:
                 mid = (lo + hi) // 2
-                if prev[mid] is no_pad:
+                if prev[mid] is pad:
                     hi = mid
                 else:
                     lo = mid + 1
