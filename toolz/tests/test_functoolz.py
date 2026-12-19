@@ -68,6 +68,19 @@ def test_thread_last():
     assert thread_last(2, (add, 5), double) == 14
 
 
+def test_thread_invalid_form():
+    # A form that is neither callable nor a non-empty tuple used to
+    # silently turn the threaded value into None.
+    for thread in (thread_first, thread_last):
+        for form in ('inc', [inc], 42, None, ()):
+            with pytest.raises(TypeError):
+                thread(2, form)
+        # An invalid form later in the chain is also rejected, rather
+        # than discarding the value computed so far.
+        with pytest.raises(TypeError):
+            thread(2, inc, 'inc')
+
+
 def test_memoize():
     fn_calls = [0]  # Storage for side effects
 
