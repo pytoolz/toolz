@@ -4,6 +4,8 @@ from operator import add
 from pickle import dumps, loads
 from multiprocessing import Pool
 
+import pytest
+
 
 # is comparison will fail between this and no_default
 no_default2 = loads(dumps('__no__default__'))
@@ -28,3 +30,10 @@ def test_fold():
             == {1, 2, 3})
 
     assert fold(add, range(10), default=no_default2) == fold(add, range(10))
+
+
+def test_fold_empty():
+    assert fold(add, iter(()), 0) == 0
+    assert fold(add, [], None) is None
+    with pytest.raises(TypeError):
+        fold(add, [])
