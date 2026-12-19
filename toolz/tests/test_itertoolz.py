@@ -293,6 +293,16 @@ def test_reduce_by_init():
                                                                 False: 1 + 3}
 
 
+def test_reduce_by_initial_value_does_not_compare_equal():
+    class Initial:
+        def __eq__(self, other):
+            raise TypeError("initial value is not comparable")
+
+    initial = Initial()
+    assert reduceby(iseven, lambda acc, _: acc is initial, [1, 2],
+                    initial) == {False: True, True: True}
+
+
 def test_reduce_by_callable_default():
     def set_add(s, i):
         s.add(i)
