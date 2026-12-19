@@ -71,10 +71,14 @@ def thread_first(val, *forms):
     def evalform_front(val, form):
         if callable(form):
             return form(val)
-        if isinstance(form, tuple):
+        if isinstance(form, tuple) and form:
             func, args = form[0], form[1:]
             args = (val,) + args
             return func(*args)
+        raise TypeError(
+            'thread_first forms must be callables or non-empty tuples, '
+            'got %r' % (form,)
+        )
     return reduce(evalform_front, forms, val)
 
 
@@ -110,10 +114,14 @@ def thread_last(val, *forms):
     def evalform_back(val, form):
         if callable(form):
             return form(val)
-        if isinstance(form, tuple):
+        if isinstance(form, tuple) and form:
             func, args = form[0], form[1:]
             args = args + (val,)
             return func(*args)
+        raise TypeError(
+            'thread_last forms must be callables or non-empty tuples, '
+            'got %r' % (form,)
+        )
     return reduce(evalform_back, forms, val)
 
 
