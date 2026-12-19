@@ -27,7 +27,10 @@ def fold(binop, seq, default=no_default, map=map, chunksize=128, combine=None):
                     leverage a parallel map to perform reductions in parallel.
 
     ``seq``       - a sequence to be aggregated
-    ``default``   - an identity element like 0 for ``add`` or 1 for mul
+
+    ``default``   - an identity element like 0 for ``add`` or 1 for mul.
+                    An empty sequence returns this value or raises TypeError
+                    when no default was supplied.
 
     ``map``       - an implementation of ``map``. This may be parallel and
                     determines how work is distributed.
@@ -66,7 +69,8 @@ def fold(binop, seq, default=no_default, map=map, chunksize=128, combine=None):
     chunks = partition_all(chunksize, seq)
 
     # Evaluate sequence in chunks via map
-    if default == no_default:
+    is_no_default = default == no_default
+    if is_no_default:
         results = map(
             functools.partial(_reduce, binop),
             chunks)
@@ -79,5 +83,8 @@ def fold(binop, seq, default=no_default, map=map, chunksize=128, combine=None):
 
     if len(results) == 1:    # Return completed result
         return results[0]
-    else:                    # Recurse to reaggregate intermediate results
-        return fold(combine, results, map=map, chunksize=chunksize)
+    if not results:
+        if is_no_default:
+            raise TypeError("fold() of empty sequence with no initial value")
+        return default
+    return fold(combine, results, map=map, chunksize=chunksize)
