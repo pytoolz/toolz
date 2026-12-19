@@ -27,6 +27,7 @@ def fold(binop, seq, default=no_default, map=map, chunksize=128, combine=None):
                     leverage a parallel map to perform reductions in parallel.
 
     ``seq``       - a sequence to be aggregated
+
     ``default``   - an identity element like 0 for ``add`` or 1 for mul.
                     An empty sequence returns this value or raises TypeError
                     when no default was supplied.
