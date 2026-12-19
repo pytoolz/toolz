@@ -610,7 +610,9 @@ def reduceby(key, binop, seq, init=no_default):
     {True:  set([2, 4]),
      False: set([1, 3])}
     """
-    is_no_default = init == no_default
+    # The string sentinel may have been copied by pickling. Compare its value
+    # without invoking arbitrary equality on a user-provided accumulator.
+    is_no_default = isinstance(init, str) and str.__eq__(init, no_default)
     if not is_no_default and not callable(init):
         _init = init
         init = lambda: _init
