@@ -343,6 +343,15 @@ def test_partition():
     assert list(partition(2, [])) == []
 
 
+def test_partition_all_keeps_padding_string():
+    from toolz.itertoolz import no_pad
+
+    for values in ([1, no_pad], [1, 2, no_pad]):
+        expected = [tuple(values[i:i + 2]) for i in range(0, len(values), 2)]
+        assert list(partition_all(2, values)) == expected
+        assert list(partition_all(2, iter(values))) == expected
+
+
 def test_partition_all():
     assert list(partition_all(2, [1, 2, 3, 4])) == [(1, 2), (3, 4)]
     assert list(partition_all(3, range(5))) == [(0, 1, 2), (3, 4)]
