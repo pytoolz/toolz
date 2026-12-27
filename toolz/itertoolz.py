@@ -385,7 +385,38 @@ def nth(n, seq):
 
     >>> nth(1, 'ABC')
     'B'
+
+    Pass a list of non-negative positions to get a tuple in the requested
+    order. An iterator is consumed only through the largest position.
+
+    >>> rows = iter('ABCDE')
+    >>> nth([2, 0, 2], rows)
+    ('C', 'A', 'C')
+    >>> next(rows)
+    'D'
+
+    As with a single position, a missing element raises IndexError for
+    sequences and StopIteration for iterators.
     """
+    if isinstance(n, list):
+        if not n:
+            return ()
+        indices = [operator.index(i) for i in n]
+        if min(indices) < 0:
+            raise ValueError("nth requires non-negative indices in a list")
+        if isinstance(seq, Sequence):
+            return tuple(seq[i] for i in indices)
+
+        # Retain only requested rows, even when the input is a long stream.
+        selected = dict.fromkeys(indices)
+        last_index = max(indices)
+        for index, value in enumerate(seq):
+            if index in selected:
+                selected[index] = value
+                if index == last_index:
+                    return tuple(selected[i] for i in indices)
+        raise StopIteration
+
     if isinstance(seq, (tuple, list, Sequence)):
         return seq[n]
     else:
