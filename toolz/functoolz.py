@@ -407,6 +407,17 @@ def memoize(func, cache=None, key=None):
     ... def add(x, y):
     ...     return x + y
 
+    The memoized function exposes the original function as ``func``, the
+    active cache as ``cache``, and the key function as ``key``. To invalidate
+    results, modify the cache in place. For example, the default dictionary
+    supports clearing all entries.
+
+    >>> add(1, 2)
+    3
+    >>> add.cache[add.key((1, 2), {})]
+    3
+    >>> add.cache.clear()
+
     Use the ``cache`` keyword to provide a dict-like object as an initial cache
 
     >>> @memoize(cache={(1, 2): 3})
@@ -468,6 +479,9 @@ def memoize(func, cache=None, key=None):
         pass
     memof.__doc__ = func.__doc__
     memof.__wrapped__ = func
+    memof.func = func
+    memof.cache = cache
+    memof.key = key
     return memof
 
 

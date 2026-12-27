@@ -182,6 +182,51 @@ def test_memoize_key():
     assert f(1, 3) == 3
 
 
+def test_memoize_cache_invalidation():
+    def f(x, scale=1):
+        return [x * scale]
+
+    mf = memoize(f)
+    assert mf.func is f
+    first = mf(1, scale=2)
+    second = mf(2)
+    assert mf(1, scale=2) is first
+
+    del mf.cache[mf.key((1,), {'scale': 2})]
+    assert mf(1, scale=2) is not first
+    assert mf(2) is second
+
+    mf.cache.clear()
+    assert mf(2) is not second
+
+
+def test_memoize_custom_cache_and_key():
+    class Cache:
+        def __init__(self):
+            self.data = {}
+
+        def __getitem__(self, k):
+            return self.data[k]
+
+        def __setitem__(self, k, value):
+            self.data[k] = value
+
+    cache = Cache()
+
+    def key(args, kwargs):
+        return args[0]
+
+    @memoize(cache=cache, key=key)
+    def f(x, y):
+        return x + y
+
+    assert f.cache is cache
+    assert f.key is key
+    assert f(1, 2) == 3
+    assert cache[1] == 3
+    assert f(1, 4) == 3
+
+
 def test_memoize_wrapped():
 
     def foo():
