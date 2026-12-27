@@ -11,6 +11,12 @@ def test_take():
     assert list(take(2)([1, 2, 3])) == [1, 2]
 
 
+def test_nth_with_indices():
+    select = toolz.curried.nth([2, 0, 2])
+    assert select(iter('abc')) == ('c', 'a', 'c')
+    assert select('xyz') == ('z', 'x', 'z')
+
+
 def test_first():
     assert first is toolz.itertoolz.first
 

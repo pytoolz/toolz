@@ -157,6 +157,29 @@ def test_nth():
     assert raises(ValueError, lambda: nth(-2, iter('ABCDE')))
 
 
+def test_nth_with_indices():
+    assert nth([2, 0, 2], 'abcd') == ('c', 'a', 'c')
+    assert nth([0], [None]) == (None,)
+    assert nth([], 'abcd') == ()
+
+    rows = iter('abcdef')
+    assert nth([], rows) == ()
+    assert nth([3, 0, 1, 3], rows) == ('d', 'a', 'b', 'd')
+    assert next(rows) == 'e'
+
+
+def test_nth_indices_validate_before_consuming():
+    rows = iter('abc')
+    assert raises(ValueError, lambda: nth([0, -1], rows))
+    assert raises(TypeError, lambda: nth([0, 1.5], rows))
+    assert next(rows) == 'a'
+
+
+def test_nth_indices_out_of_range():
+    assert raises(IndexError, lambda: nth([1, 4], 'abc'))
+    assert raises(StopIteration, lambda: nth([1, 4], iter('abc')))
+
+
 def test_first():
     assert first('ABCDE') == 'A'
     assert first((3, 2, 1)) == 3
