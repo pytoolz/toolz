@@ -923,3 +923,19 @@ def test_excepts():
     excepting = excepts(object(), object(), object())
     assert excepting.__name__ == 'excepting'
     assert excepting.__doc__ == excepts.__doc__
+
+
+def test_memoize_unary_keyword_call():
+    @memoize
+    def double(x):
+        return x * 2
+
+    assert double(2) == 4
+    assert double(x=3) == 6
+    assert double(x=2) == 4
+    with pytest.raises(TypeError):
+        double(2, 999)
+    with pytest.raises(TypeError):
+        double(2, x=2)
+    with pytest.raises(TypeError):
+        double(y=2)

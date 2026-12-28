@@ -441,7 +441,13 @@ def memoize(func, cache=None, key=None):
     if key is None:
         if is_unary:
             def key(args, kwargs):
-                return args[0]
+                if len(args) == 1 and not kwargs:
+                    return args[0]
+                # Keyword or otherwise non-standard call shape: use a
+                # distinct key so the wrapped function validates the call
+                # (and raises TypeError for invalid calls) instead of the
+                # fast path crashing or returning a cache hit.
+                return (args, frozenset(kwargs.items()))
         elif may_have_kwargs:
             def key(args, kwargs):
                 return (
@@ -450,7 +456,9 @@ def memoize(func, cache=None, key=None):
                 )
         else:
             def key(args, kwargs):
-                return args
+                if not kwargs:
+                    return args
+                return (args, frozenset(kwargs.items()))
 
     def memof(*args, **kwargs):
         k = key(args, kwargs)
