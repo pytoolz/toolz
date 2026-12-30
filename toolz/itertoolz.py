@@ -672,6 +672,8 @@ def sliding_window(n, seq):
     >>> list(map(mean, sliding_window(2, [1, 2, 3, 4])))
     [1.5, 2.5, 3.5]
     """
+    if n < 1:
+        raise ValueError('n must be a positive integer')
     return zip(*(collections.deque(itertools.islice(it, i), 0) or it
                for i, it in enumerate(itertools.tee(seq, n))))
 
@@ -697,6 +699,8 @@ def partition(n, seq, pad=no_pad):
     See Also:
         partition_all
     """
+    if n < 1:
+        raise ValueError('n must be a positive integer')
     args = [iter(seq)] * n
     if pad is no_pad:
         return zip(*args)

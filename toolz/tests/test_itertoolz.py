@@ -343,6 +343,13 @@ def test_partition():
     assert list(partition(2, [])) == []
 
 
+def test_partition_and_sliding_window_reject_nonpositive_n():
+    for n in (0, -1):
+        assert raises(ValueError, lambda: list(partition(n, [1, 2, 3])))
+        assert raises(ValueError, lambda: list(partition(n, [1, 2, 3], pad=None)))
+        assert raises(ValueError, lambda: list(sliding_window(n, [1, 2, 3])))
+
+
 def test_partition_all():
     assert list(partition_all(2, [1, 2, 3, 4])) == [(1, 2), (3, 4)]
     assert list(partition_all(3, range(5))) == [(0, 1, 2), (3, 4)]
