@@ -128,8 +128,22 @@ def merge_sorted(*seqs, **kwargs):
     key = kwargs.get('key', None)
     if key is None:
         return _merge_sorted_binary(seqs)
-    else:
+    elif len(seqs) == 2:
         return _merge_sorted_binary_key(seqs, key)
+    else:
+        # Pass the original key up the merge tree with each value.
+        remaining = len(seqs)
+
+        def keyed(seq):
+            nonlocal remaining
+            for value in seq:
+                # The last stream has no competitors left.
+                yield (key(value) if remaining > 1 else None), value
+            remaining -= 1
+
+        streams = [keyed(seq) for seq in seqs]
+        merged = _merge_sorted_binary_key(streams, operator.itemgetter(0))
+        return (value for _, value in merged)
 
 
 def _merge_sorted_binary(seqs):
