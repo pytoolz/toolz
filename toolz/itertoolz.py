@@ -950,20 +950,31 @@ def diff(*seqs, **kwargs):
     if N < 2:
         raise TypeError('Too few sequences given (min 2 required)')
     default = kwargs.get('default', no_default)
+    key = kwargs.get('key', None)
     if default == no_default:
         iters = zip(*seqs)
-    else:
-        iters = zip_longest(*seqs, fillvalue=default)
-    key = kwargs.get('key', None)
-    if key is None:
         for items in iters:
-            if items.count(items[0]) != N:
-                yield items
-    else:
-        for items in iters:
-            vals = tuple(map(key, items))
+            vals = items if key is None else tuple(map(key, items))
             if vals.count(vals[0]) != N:
                 yield items
+    else:
+        # Pad with a private sentinel so a missing item is never mistaken
+        # for a real item equal to ``default``, and so ``key`` is never
+        # applied to the padding.
+        missing = object()
+        iters = zip_longest(*seqs, fillvalue=missing)
+        for items in iters:
+            if key is None:
+                vals = items
+            else:
+                vals = tuple(
+                    missing if item is missing else key(item)
+                    for item in items
+                )
+            if vals.count(vals[0]) != N:
+                yield tuple(
+                    default if item is missing else item for item in items
+                )
 
 
 def topk(k, seq, key=None):
