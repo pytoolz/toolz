@@ -94,6 +94,32 @@ def test_merge_sorted():
         1, 2, 3, 4, 5, 6, 7]
 
 
+def test_merge_sorted_key_evaluated_at_most_once():
+    calls = []
+
+    def key(record):
+        calls.append(record)
+        return record[0]
+
+    streams = [[(i, j) for i in range(5)] for j in range(4)]
+    result = merge_sorted(*streams, key=key)
+    assert not calls
+    assert list(result) == [(i, j) for i in range(5) for j in range(4)]
+    assert len(calls) == len(set(calls))
+
+
+def test_merge_sorted_key_skips_remaining_tail():
+    calls = []
+
+    def key(value):
+        calls.append(value)
+        return value
+
+    result = merge_sorted([0], [1], [2], range(3, 10), key=key)
+    assert list(result) == list(range(10))
+    assert sorted(calls) == [0, 1, 2, 3]
+
+
 def test_interleave():
     assert ''.join(interleave(('ABC', '123'))) == 'A1B2C3'
     assert ''.join(interleave(('ABC', '1'))) == 'A1BC'
