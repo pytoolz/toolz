@@ -506,6 +506,15 @@ def test_diff():
         (2, 10, 2), (3, 3, 10)]
     assert list(diff([1, 2], [10])) == [(1, 10)]
     assert list(diff([1, 2], [10], default=None)) == [(1, 10), (2, None)]
+    # A missing item must not be mistaken for a real item that happens
+    # to equal the default value.
+    assert list(diff([None], [None, None], default=None)) == [(None, None)]
+    assert list(diff(['a'], ['a', ''], default='')) == [('', '')]
+    # The key function applies to real items only, not to the padding.
+    assert list(diff(['a'], ['A', 'b'], default=None, key=str.lower)) == [
+        (None, 'b')]
+    assert list(diff(['a'], ['A', ''], default='', key=str.lower)) == [
+        ('', '')]
     # non-variadic usage
     assert raises(TypeError, lambda: list(diff([])))
     assert raises(TypeError, lambda: list(diff([[]])))
