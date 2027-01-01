@@ -1,4 +1,5 @@
 import itertools
+from collections import Counter, defaultdict
 from itertools import starmap
 from toolz.utils import raises
 from functools import partial
@@ -189,6 +190,14 @@ def test_tail():
     assert list(tail(3, 'ABCDE')) == list('CDE')
     assert list(tail(3, iter('ABCDE'))) == list('CDE')
     assert list(tail(2, (3, 2, 1))) == list((2, 1))
+
+
+def test_tail_mapping_with_missing():
+    d = defaultdict(list, a=1, b=2, c=3)
+    assert tail(2, d) == ('b', 'c')
+    assert list(d) == ['a', 'b', 'c']
+    assert tail(2, Counter('abc')) == ('b', 'c')
+    assert last(Counter('abc')) == 'c'
 
 
 def test_drop():

@@ -4,7 +4,7 @@ import collections
 import operator
 from functools import partial
 from itertools import filterfalse, zip_longest
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from toolz.utils import no_default
 
 
@@ -332,6 +332,8 @@ def tail(n, seq):
         drop
         take
     """
+    if isinstance(seq, Mapping):
+        return tuple(collections.deque(seq, n))
     try:
         return seq[-n:]
     except (TypeError, KeyError):
